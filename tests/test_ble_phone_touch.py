@@ -32,15 +32,11 @@ class Reports(unittest.TestCase):
         self.assertEqual(touch.reports({"key": "back"}, "iphone"), [])
         self.assertEqual(touch.reports({"key": "back"}, "android")[0][1], b"\x02")
 
-    def test_disconnect_command(self):
-        self.assertEqual(touch.goodbye(1, "AA:BB:CC:DD:EE:01", "public"), bytes.fromhex("140001000700" "01eeddccbbaa" "01"))
-        self.assertEqual(touch.goodbye(0, "AA:BB:CC:DD:EE:01", "random")[-1], 2)
-
 
 class Options(unittest.TestCase):
     def test_options(self):
         self.assertEqual(touch.options(["iphone"]), {"kind": "iphone", "peer": None, "name": "Phone Touch", "known": []})
-        chosen = touch.options(["android", "--peer", "aa:bb:cc:dd:ee:01", "--refuse", "AA:BB:CC:DD:EE:02"])
+        chosen = touch.options(["android", "--peer", "aa:bb:cc:dd:ee:01", "--block", "AA:BB:CC:DD:EE:02"])
         self.assertEqual((chosen["peer"], chosen["known"]), ("AA:BB:CC:DD:EE:01", ["AA:BB:CC:DD:EE:02"]))
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             touch.options(["iphone", "--peer", "phone"])

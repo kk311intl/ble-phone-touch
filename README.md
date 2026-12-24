@@ -56,12 +56,11 @@ sudo python3 ble_phone_touch.py iphone --name "My Touch" --peer AA:BB:CC:DD:EE:0
 | `iphone`、`android` | 手機類型 |
 | `--peer` | 已配對手機的位址；不給時接受新手機配對 |
 | `--name` | 手機上看到的名稱，預設 `Phone Touch` |
-| `--refuse` | 附近其他已配對手機的位址，連上來就請它斷線，可重複 |
+| `--block` | 執行期間封鎖的其他手機位址，可重複；結束後解除封鎖 |
 
 - 共用按鍵：`home`、`enter`、`escape`、`delete`、`forward-delete`、`tab`、`up`、`down`、`left`、`right`、`recent`。
 - iPhone 另有 `search`；Android 另有 `back`、`power`、`volume-up`、`volume-down`。
 - 輸出事件：`waiting`、`ready`、`battery`（手機有提供電量時）、`ignored`（看不懂的動作）、`error`。
-- 配對過兩支以上的手機時，請把其他手機都加進 `--refuse`，否則它們可能搶先連上。
 - 文字只支援英文鍵盤上的字元。
 
 ### 維護與驗證
@@ -124,12 +123,11 @@ sudo python3 ble_phone_touch.py iphone --name "My Touch" --peer AA:BB:CC:DD:EE:0
 | `iphone`、`android` | スマートフォンの種類 |
 | `--peer` | ペアリング済みスマートフォンのアドレス。省略すると新しいペアリングを受け付ける |
 | `--name` | スマートフォンに表示する名前。初期値は `Phone Touch` |
-| `--refuse` | 近くにある他のペアリング済みスマートフォンのアドレス。接続してきたら切断する。複数指定可 |
+| `--block` | 実行中に拒否する他のスマートフォンのアドレス。複数指定可。終了後に解除 |
 
 - 共通のキー：`home`、`enter`、`escape`、`delete`、`forward-delete`、`tab`、`up`、`down`、`left`、`right`、`recent`。
 - iPhone では `search`、Android では `back`、`power`、`volume-up`、`volume-down` も使えます。
 - 出力イベント：`waiting`、`ready`、`battery`（スマートフォンが残量を提供する場合）、`ignored`（解釈できない操作）、`error`。
-- 2 台以上とペアリングしている場合は、他のスマートフォンをすべて `--refuse` に指定してください。指定しないと先に接続されることがあります。
 - 入力できるのは英字キーボードの文字だけです。
 
 ### 保守と検証
@@ -192,12 +190,11 @@ These press, release, clear all fingers, press the home button and type text. Th
 | `iphone`, `android` | Type of phone |
 | `--peer` | Address of the paired phone; without it, a new phone can pair |
 | `--name` | Name shown on the phone, default `Phone Touch` |
-| `--refuse` | Address of another paired phone nearby, hung up when it connects; repeatable |
+| `--block` | Address of another phone to block while running, repeatable; unblocked afterwards |
 
 - Common keys: `home`, `enter`, `escape`, `delete`, `forward-delete`, `tab`, `up`, `down`, `left`, `right`, `recent`.
 - iPhone also has `search`; Android also has `back`, `power`, `volume-up` and `volume-down`.
 - Events: `waiting`, `ready`, `battery` (if the phone offers it), `ignored` (an action it cannot read) and `error`.
-- If you have paired more than one phone, pass the others with `--refuse`; otherwise they may connect first.
 - Text is limited to characters on an English keyboard.
 
 ### Maintain and verify
