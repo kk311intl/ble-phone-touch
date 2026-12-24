@@ -8,7 +8,9 @@ not show the phone's screen.
   the service and restores the adapter's pairing setting.
 - Always disconnect before removing the service. If it disappears while connected, the phone
   records that there is no keyboard or touchscreen and needs pairing again.
-- Only the given phone is accepted. Phones passed with --block cannot connect while it runs.
+- Only the given phone is accepted. Other paired phones also connect as soon as they see the
+  advertisement; those passed with --refuse are hung up at once, and advertising resumes. Blocking
+  them in BlueZ does not work: after a blocked phone connects, the kernel stops advertising.
 - The service's handle is fixed (HANDLE): phones remember handles and miss reports if they change.
 - After a reconnect BlueZ keeps the old subscription and does not tell this program. If a phone is
   connected for a few seconds without subscribing, the service is registered again.
@@ -18,6 +20,7 @@ Command line: python3 ble_phone_touch.py --help
 """
 import argparse
 import collections
+import ctypes
 import json
 import os
 import re
@@ -91,6 +94,23 @@ def _press(modifiers, code):
 
 
 SIZES = {KEYBOARD: 8, POINTER: 4, TOUCH: 13, BUTTONS: 1}      # the order sets the handles phones remember: do not change it
+
+
+def goodbye(index, address, kind):
+    """The Disconnect command of the kernel's Bluetooth management interface."""
+    return (struct.pack("<HHH", 0x0014, index, 7) + bytes.fromhex(address.replace(":", ""))[::-1]
+            + bytes([2 if kind == "random" else 1]))
+
+
+def hang_up(index, address, kind):
+    """Drop a phone at once. BlueZ's own Disconnect takes 2 seconds, without advertising meanwhile."""
+    try:
+        with socket.socket(socket.AF_BLUETOOTH, socket.SOCK_RAW, socket.BTPROTO_HCI) as control:
+            place = struct.pack("<HHH", socket.AF_BLUETOOTH, 0xFFFF, 3)      # no adapter, control channel
+            if not ctypes.CDLL(None).bind(control.fileno(), place, len(place)):
+                control.send(goodbye(index, address, kind))
+    except OSError:
+        pass
 
 
 def say(event, **values):
@@ -246,18 +266,17 @@ def run(config):
                 if address != config["peer"]:
                     return False
             elif address in known or (self.peer not in (None, path) and self.device(self.peer).get("Paired")):
-                return False                     # pairing: refuse blocked phones and take only the first
+                return False                     # pairing: skip refused phones and take only the first
             self.peer = path
             return True
 
-        def block(self, value):
-            for path, row in self.devices().items():
-                address = str(row.get("Address", ""))
-                if address in known and bool(row.get("Blocked")) != (value and address != config["peer"]):
-                    try:
-                        bus.get_object("org.bluez", path).Set(DEVICE, "Blocked", dbus.Boolean(value and address != config["peer"]), dbus_interface=PROPERTIES)
-                    except dbus.DBusException:
-                        pass
+        def refuse(self, path):
+            """Another paired phone connected: hang up."""
+            row = self.device(path)
+            address = str(row.get("Address", ""))
+            if row.get("Connected") and address in known and address != config["peer"]:
+                hang_up(int(adapter.object_path.rsplit("hci", 1)[1]), address, str(row.get("AddressType", "public")))
+            return False
 
         def drop(self, report, remove=True):
             channel = self.channels.pop(report, None)
@@ -298,6 +317,9 @@ def run(config):
                 for path, row in self.devices().items():
                     if config["peer"] and str(row.get("Address", "")) == config["peer"]:
                         self.peer = path
+            for path, row in self.devices().items():      # any that were missed
+                if row.get("Connected"):
+                    self.refuse(path)
             self.check()
             self.power()
             row = self.device(self.peer) if self.peer and not self.ready and not self.busy else {}
@@ -372,7 +394,6 @@ def run(config):
                     step()
                 except dbus.DBusException:
                     pass
-            self.block(False)
 
     dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
     bus, loop, link = dbus.SystemBus(), GLib.MainLoop(), Link()
@@ -415,12 +436,13 @@ def run(config):
         loop.quit()
 
     def changed(interface, values, _gone, path=None):
+        if interface == DEVICE and values.get("Connected"):
+            link.refuse(path)
         if interface == DEVICE and any(key in values for key in ("Connected", "Paired")):
             GLib.idle_add(link.check)
 
     bus.add_signal_receiver(changed, "PropertiesChanged", PROPERTIES, "org.bluez", path_keyword="path")
     try:
-        link.block(True)
         manager = dbus.Interface(bus.get_object("org.bluez", "/org/bluez"), BASE + "AgentManager1")
         manager.RegisterAgent(ROOT + "/agent", "NoInputNoOutput")
         manager.RequestDefaultAgent(ROOT + "/agent")
@@ -451,10 +473,10 @@ def options(argv=None):
     parser.add_argument("kind", choices=sorted(PHONE_BUTTONS), help="type of phone")
     parser.add_argument("--peer", type=address, help="address of the paired phone; without it, a new phone can pair")
     parser.add_argument("--name", default="Phone Touch", help="name shown on the phone (default: Phone Touch)")
-    parser.add_argument("--block", type=address, action="append", default=[], metavar="ADDRESS",
-                        help="another paired phone to keep away while running; repeatable")
+    parser.add_argument("--refuse", type=address, action="append", default=[], metavar="ADDRESS",
+                        help="another paired phone nearby, hung up when it connects; repeatable")
     args = parser.parse_args(argv)
-    return {"kind": args.kind, "peer": args.peer, "name": args.name, "known": args.block}
+    return {"kind": args.kind, "peer": args.peer, "name": args.name, "known": args.refuse}
 
 
 if __name__ == "__main__":
